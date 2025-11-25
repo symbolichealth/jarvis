@@ -30,12 +30,26 @@ func NewGemini() *Gemini {
 
 // Chat sends a message along with the previous history to the Gemini API.
 func (g *Gemini) Chat(history []string, message string) (string, error) {
+	return g.ChatWithContext(history, message, "")
+}
+
+// ChatWithContext sends a message with optional system context (e.g., memories) to the Gemini API.
+func (g *Gemini) ChatWithContext(history []string, message string, systemContext string) (string, error) {
 	if g.client == nil {
 		return "", errors.New("gemini client not initialized")
 	}
 
 	ctx := context.Background()
-	cs := g.client.GenerativeModel("gemini-2.5-flash").StartChat()
+	model := g.client.GenerativeModel("gemini-2.5-flash")
+	
+	// Set system instruction if context is provided
+	if systemContext != "" {
+		model.SystemInstruction = &genai.Content{
+			Parts: []genai.Part{genai.Text(systemContext)},
+		}
+	}
+	
+	cs := model.StartChat()
 
 	// Convert existing history to chat messages.
 	for i, h := range history {
@@ -60,4 +74,8 @@ func (g *Gemini) Chat(history []string, message string) (string, error) {
 		return string(txt), nil
 	}
 	return "", errors.New("unexpected response from gemini")
+}
+
+func (g *Gemini) GetClient() *genai.Client {
+	return g.client
 }

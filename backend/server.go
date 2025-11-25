@@ -3,6 +3,7 @@ package jarvis
 import (
 	"log"
 	"net/http"
+	"path/filepath"
 	"sync"
 
 	"github.com/gin-contrib/cors"
@@ -22,14 +23,41 @@ type ChatResponse struct {
 
 // Server holds the Jarvis instance and handles HTTP requests
 type Server struct {
-	jarvis *Jarvis
-	mutex  sync.Mutex
+	jarvis      *Jarvis
+	memoryStore MemoryStore
+	mutex       sync.Mutex
 }
 
-// NewServer creates a new server instance
+// NewServer creates a new server instance with memory support
 func NewServer() *Server {
+	return NewServerWithMemoryPath("memories.json")
+}
+
+// NewServerWithMemoryPath creates a new server instance with a custom memory file path
+func NewServerWithMemoryPath(memoryPath string) *Server {
+	absPath, err := filepath.Abs(memoryPath)
+	if err != nil {
+		log.Printf("Warning: Failed to resolve memory path: %v", err)
+		log.Printf("Continuing without memory support")
+		return &Server{
+			jarvis: Start(),
+		}
+	}
+	
+	memoryStore, err := NewJSONMemoryStore(absPath)
+	if err != nil {
+		log.Printf("Warning: Failed to initialize memory store: %v", err)
+		log.Printf("Continuing without memory support")
+		return &Server{
+			jarvis: Start(),
+		}
+	}
+	
+	log.Printf("Memory store initialized at: %s", absPath)
+	
 	return &Server{
-		jarvis: Start(),
+		jarvis:      StartWithMemoryStore(memoryStore),
+		memoryStore: memoryStore,
 	}
 }
 
@@ -85,4 +113,11 @@ func (s *Server) handleChat(c *gin.Context) {
 	c.JSON(http.StatusOK, ChatResponse{
 		Response: response,
 	})
+}
+
+func (s *Server) Close() error {
+	if s.memoryStore != nil {
+		return s.memoryStore.Close()
+	}
+	return nil
 }
