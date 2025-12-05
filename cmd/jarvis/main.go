@@ -8,12 +8,17 @@ import (
 	"os"
 	"strings"
 
+	"github.com/joho/godotenv"
 	"github.com/urfave/cli/v2"
 
 	jarvis "github.com/symbolichealth/jarvis/backend"
 )
 
 func main() {
+	// Load environment variables from .env file
+	if err := godotenv.Load(); err != nil {
+		log.Printf("Warning: Error loading .env file: %v", err)
+	}
 	app := &cli.App{
 		Name:  "jarvis",
 		Usage: "Interact with the Jarvis assistant",
